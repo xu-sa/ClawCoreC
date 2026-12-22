@@ -216,7 +216,7 @@ char CcoreMem_AddBlock(CCoreMem* ctx,CcoreMemNugget** values,unsigned char count
         unsigned int sz=(*(values+ngt_i))->size;
         unsigned int nameSz=strlen((*(values+ngt_i))->memberName)+1;
         
-        if(sz<=1){(*(values+ngt_i))->memberPtr="....(no text)";sz=3;(*(values+ngt_i))->size=3;}
+        if(sz<=1){(*(values+ngt_i))->memberPtr="NULL";sz=5;(*(values+ngt_i))->size=5;}
         if(nameSz<=1){(*(values+ngt_i))->memberName="Defaultstring";nameSz=14;}
         if(nameSz>0xFF)
         return CcoreMemERROR;

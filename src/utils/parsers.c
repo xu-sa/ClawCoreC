@@ -51,7 +51,7 @@ char claw_util_llm_parser(char *payload, claw_msg *output)
     jsmn_init(&parser);
     int r = jsmn_parse(&parser, payload, len, tokens,MAXTOKEN);
     if (
-        (r <= 0 && r!=-2 )||
+        (r <= 0 && r!=-1 )||
         tokens[0].type != JSMN_OBJECT
     ) goto fail;
     for(char** key=(char**)keys;key<(char**)keys+7;key++){
@@ -77,9 +77,8 @@ char claw_util_llm_parser(char *payload, claw_msg *output)
                 output->llm.llm_toolcall=payload+value->start;
                 break;
             case REASONING_CONTENT:
-                /* reasoning_content can be null when thinking mode is off */
-                // if (value->type == JSMN_STRING)
-                //     output->llm.llm_reasoning=payload+value->start;
+                if (value->type == JSMN_STRING)
+                    output->llm.llm_reasoning=payload+value->start;
                 break;
             case FINISH_REASON:
                 output->llm.finsih_reason=payload+value->start;
@@ -95,11 +94,9 @@ char claw_util_llm_parser(char *payload, claw_msg *output)
         }
     }
     }
-    output->content=claw_json_unescape(output->content);
-    // if(output->llm.llm_reasoning)
-    //     output->llm.llm_reasoning=claw_json_unescape(output->llm.llm_reasoning);
+    output->content=!output->content||!strcmp(output->content,"null")?"...":claw_json_unescape(output->content);
     MUTEX_UNLOCK(ClawMutex2);
-    return output->content==NULL?ClawError:ClawOK;
+    return ClawOK;
 fail:
     MUTEX_UNLOCK(ClawMutex2);
     // ClawPrint("\n\nError Payload : %s\n\n",payload);

@@ -116,7 +116,7 @@ static char Claw_UpdatePool_user(claw_profile* pf,claw_msg* msg,char** Raw){
         flag=claw_round_state_NoInternet;
         goto end;
     }
-    if(claw_util_llm_parser(ret_json,msg)!=ClawOK||!msg->content){
+    if(claw_util_llm_parser(ret_json,msg)!=ClawOK){
         msg->content="...";
         msg->llm.llm_toolcall=NULL;
         flag=claw_round_state_FalsePayload;
@@ -403,7 +403,8 @@ char claw_AddMsg(claw_profile* pf,claw_msg* msg){
             .size=(msg->llm.llm_reasoning&&msg->llm.llm_reasoning[0])?strlen(msg->llm.llm_reasoning)+1:0
         };
         if(ngs_llmtoolcall.memberPtr)array[count++]=&ngs_llmtoolcall;
-        if(ngs_llmreasoning.memberPtr&&ngs_llmreasoning.size>0)array[count++]=&ngs_llmreasoning;
+        //Do not add reasoning content to memory , and it is not converted yet
+        // if(ngs_llmreasoning.memberPtr&&ngs_llmreasoning.size>0)array[count++]=&ngs_llmreasoning;
         flag=CcoreMem_AddBlock(pf->Memory,array,count,claw_message_type_llm);
     }
         break;
