@@ -177,7 +177,7 @@ static void ProcessRound(claw_event* evt){
             if(evt->ChannelResponse)evt->ChannelResponse(evt->Whom,((claw_profile*)evt->profile)->ID,"[Failed when processing, round is aborted early , Cause : cant not allocate a suitable block(OOM)]\n");
             break;
         case claw_round_state_FalsePayload://exit
-            if(evt->ChannelResponse)evt->ChannelResponse(evt->Whom,((claw_profile*)evt->profile)->ID,"[Failed when processing, round is aborted early , Cause : Failed to parse payload returned from server]\n");
+            if(evt->ChannelResponse)evt->ChannelResponse(evt->Whom,((claw_profile*)evt->profile)->ID,"[Failed when processing, round is aborted early , Cause : Failed to parse payload returned from server, probably too many ToolCall]\n");
             break;
         case claw_round_state_Unknown://exit
             if(evt->ChannelResponse)evt->ChannelResponse(evt->Whom,((claw_profile*)evt->profile)->ID,"[Failed when processing, round is aborted early , Cause : The context is corrupted]\n");

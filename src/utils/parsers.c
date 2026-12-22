@@ -5,11 +5,8 @@
 #include <jsmn.h>      /* used by claw_util_llm_parser() only */
 #include <cJSON.h>
 #include <stdio.h>
-
-/* ======================================================================
- * LLM chat response parser (jsmn, in-place, no allocations)
- * ====================================================================== */
-#define MAXTOKEN 256
+ 
+#define MAXTOKEN 512
 static const char* keys[]={
     "role",
     "content",
@@ -51,7 +48,7 @@ char claw_util_llm_parser(char *payload, claw_msg *output)
     jsmn_init(&parser);
     int r = jsmn_parse(&parser, payload, len, tokens,MAXTOKEN);
     if (
-        (r <= 0 && r!=-1 )||
+        (r <= 0)||
         tokens[0].type != JSMN_OBJECT
     ) goto fail;
     for(char** key=(char**)keys;key<(char**)keys+7;key++){
