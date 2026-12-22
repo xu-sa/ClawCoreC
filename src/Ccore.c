@@ -158,10 +158,9 @@ static void ProcessRound(claw_event* evt){
         }
         if(
             state!=claw_round_state_END&&//skip this event since it should not do anything
-            msg.type!=claw_message_type_tool&&//skip tool output since Claw_UpdatePool_tool handles it already
-            claw_AddMsg(evt->profile,&msg)==ClawError
-        )
-            state=claw_round_state_NoMem;
+            msg.type!=claw_message_type_tool//skip tool output since Claw_UpdatePool_tool handles it already
+        )claw_AddMsg(evt->profile,&msg);
+        // state=claw_round_state_NoMem;
         switch (state)
         {
         case claw_round_state_OK://continue

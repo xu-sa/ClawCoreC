@@ -40,6 +40,7 @@ char claw_util_llm_parser(char *payload, claw_msg *output)
     MUTEX_LOCK(ClawMutex2);
     if (!payload || !output) goto fail;
     memset(output, 0, sizeof(*output));
+    output->type=claw_message_type_llm;
     size_t len = strlen(payload);
 
     char** key=(char**)keys+0;
@@ -67,7 +68,7 @@ char claw_util_llm_parser(char *payload, claw_msg *output)
             switch (key-(char**)keys)
             {
             case ROLE:
-                output->type=claw_message_type_llm;
+                // output->type=claw_message_type_llm;
                 break;
             case CONTENT:
                 output->content=payload+value->start;
