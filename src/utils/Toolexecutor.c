@@ -89,7 +89,7 @@ toolret:
         #ifdef ClawTest
         ClawPrint("content: %s\ntoolid: %s\ntype: %d\n",msg->content,msg->tool_id,msg->type);
         #endif
-        if(claw_AddMsg(pf,msg)!=ClawOK)ClawPrint("Failed to Add message");
+        if(claw_AddMsg(pf,msg)==ClawError)ClawPrint("Failed to Add message");
     }
 
     cJSON_Delete(root);
