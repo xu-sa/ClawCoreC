@@ -41,6 +41,71 @@ embedded targets (Linux, Windows, ESP32/FreeRTOS).
   and ESP32 (ESP-IDF `esp_http_client`, FreeRTOS, littlefs) through a single
   platform macro layer.
 
+## Extending ClawCore
+
+ClawCore is a runtime library, not a chat application: the host program decides
+transport, UI, business logic and tools, while the library handles model I/O,
+memory, tool dispatch and persistence.
+
+### Design your own toolkits
+
+A tool is a name, a description, a JSON Schema `parameters` string and a callback;
+tools are grouped into a `claw_toolkit`. Register a toolkit globally and enable it
+per profile, or assign it directly to a profile:
+
+```c
+static void my_get_time(void* pf, claw_toolparameter* p, unsigned int n,
+                        char* out, unsigned int limit) {
+    snprintf(out, limit, "2026-12-23 10:00:00");
+}
+
+static const claw_tool my_tools[] = {
+    { .name = "get_time", .description = "Return current time",
+      .parameters = "{\"type\":\"object\",\"properties\":{}}", .tool = my_get_time },
+};
+static const claw_toolkit my_kit = { .name = "MyTools", .count = 1, .tools = my_tools };
+
+claw_toolkit_register(&my_kit);                 // into the global registry
+claw_profile_enable_toolkit(&pf, "MyTools");    // or claw_profile_assign_toolkit(&pf, &my_kit)
+```
+
+The callback receives the owning `claw_profile*`, parsed parameters, and an output
+buffer — write your result there (UTF-8 is sanitized by the runtime). Toolkits may
+read profile settings, and can be bound to custom paths/sandboxes, permissions,
+timeouts or host callbacks (see the `Bash`, `FileEdit` and `Scheduler` examples).
+
+### Plug in any chat channel
+
+Any transport — CLI, Telegram, WebSocket, HTTP server — becomes a channel by
+posting `claw_event` items and implementing `ChannelResponse`:
+
+```c
+void on_reply(void* channel, unsigned int id, char* out) {
+    my_transport_send(channel, id, out);      // 'out' is owned by the library, do not free
+}
+
+claw_event evt = { .type = claw_event_UserRound,
+                   .Whom = chat_handle, .payload = text,
+                   .ChannelResponse = on_reply };
+claw_profile_PostEvent(&pf, &evt);
+```
+
+`Whom` is an opaque value returned to your callback, so the host knows which chat
+to reply to. `Img` adds a multimodal image, `CleanUp` releases event-owned memory,
+and `UserCommand` events route `/` commands. Multiple channels/profiles can share
+one queue thread, and the `Scheduler` trigger example shows how to inject
+scheduled tasks into a channel.
+
+### Other extension points
+
+- **Providers** — add an entry to the `ClawProvider` table (endpoints + capability
+  flags + dialect) and a matching balance parser, then select it per profile.
+- **Multi-tenancy** — give each profile its own `Root` directory and API key.
+- **Persistence** — profile/chat files are JSON and the `claw_util_file_*` helpers
+  can be wrapped or replaced by the host.
+- **Ports** — the platform macro layer in `ccoreUtils.h` abstracts locks, threads
+  and filesystem access for Linux, Windows and ESP32/FreeRTOS.
+
 ## Quick start (Linux)
 
 ```sh

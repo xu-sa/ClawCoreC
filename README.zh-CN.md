@@ -33,6 +33,65 @@ Linux、Windows 以及 ESP32 / FreeRTOS 等嵌入式平台。
 - **跨平台**：Linux（libcurl + pthread）、Windows（静态 libcurl + Win32）、ESP32
   （ESP-IDF `esp_http_client`、FreeRTOS、littlefs），通过统一的平台宏层适配。
 
+## 基于 ClawCore 开发
+
+ClawCore 是一个运行时库，不是某个具体的聊天应用：传输方式、界面、业务逻辑与工具
+都由宿主决定，库负责模型通信、上下文记忆、工具调度与持久化。
+
+### 设计自己的工具包（Toolkit）
+
+一个工具由名称、描述、JSON Schema 字符串 `parameters` 与回调组成；多个工具组成
+`claw_toolkit`。工具包可以先注册到全局表再按 profile 启用，也可以直接挂到某个 profile：
+
+```c
+static void my_get_time(void* pf, claw_toolparameter* p, unsigned int n,
+                        char* out, unsigned int limit) {
+    snprintf(out, limit, "2026-12-23 10:00:00");
+}
+
+static const claw_tool my_tools[] = {
+    { .name = "get_time", .description = "Return current time",
+      .parameters = "{\"type\":\"object\",\"properties\":{}}", .tool = my_get_time },
+};
+static const claw_toolkit my_kit = { .name = "MyTools", .count = 1, .tools = my_tools };
+
+claw_toolkit_register(&my_kit);                 // 注册到全局表
+claw_profile_enable_toolkit(&pf, "MyTools");    // 或 claw_profile_assign_toolkit(&pf, &my_kit)
+```
+
+工具回调会收到所属的 `claw_profile*`、解析好的参数列表以及输出缓冲区，直接写入结果
+即可（运行时会做 UTF-8 清理）。工具包可读取 profile 配置，也可以自行实现路径沙箱、
+权限级别、超时或宿主回调（参考内置示例 `Bash`、`FileEdit`、`Scheduler`）。
+
+### 接入任意聊天频道
+
+CLI、Telegram、WebSocket、HTTP 服务等任何传输层，只需投递 `claw_event` 并实现
+`ChannelResponse` 即可成为一个聊天频道：
+
+```c
+void on_reply(void* channel, unsigned int id, char* out) {
+    my_transport_send(channel, id, out);      // out 归库所有，不要 free
+}
+
+claw_event evt = { .type = claw_event_UserRound,
+                   .Whom = chat_handle, .payload = text,
+                   .ChannelResponse = on_reply };
+claw_profile_PostEvent(&pf, &evt);
+```
+
+`Whom` 是透传给回调的不透明值，宿主据此决定回复发给哪个会话；`Img` 用于多模态图片，
+`CleanUp` 负责释放事件携带的内存，`UserCommand` 则走 `/` 命令路径。多个频道/profile
+可共享同一个队列线程；`Scheduler` 的触发示例还演示了如何把定时任务投递进某个频道。
+
+### 其他扩展点
+
+- **服务商** — 在 `ClawProvider` 表新增条目（接口地址 + 能力标志 + 方言）并补充对应
+  的余额解析函数，然后按 profile 选择。
+- **多租户** — 给每个 profile 设置独立的 `Root` 数据目录与 API key。
+- **持久化** — profile/chat 文件是 JSON，`claw_util_file_*` 辅助函数可由宿主包装或替换。
+- **平台移植** — `ccoreUtils.h` 的平台宏层抽象了锁、线程与文件系统，适配 Linux、
+  Windows 与 ESP32/FreeRTOS。
+
 ## 快速开始（Linux）
 
 ```sh
