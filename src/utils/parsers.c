@@ -91,7 +91,7 @@ char claw_util_llm_parser(char *payload, claw_msg *output)
         }
     }
     }
-    output->content=!output->content||!strcmp(output->content,"null")?"...":claw_json_unescape(output->content);
+    output->content=!output->content||*output->content=='\0'||!strcmp(output->content,"null")?"...(using tool)":claw_json_unescape(output->content);
     MUTEX_UNLOCK(ClawMutex2);
     return ClawOK;
 fail:
