@@ -186,11 +186,11 @@ static char* claw_fs_read_file(const char* path){
     long sz = ftell(f);
     fseek(f, 0, SEEK_SET);
     if (sz < 0){ fclose(f); return NULL; }
-    char* buf = (char*)malloc((size_t)sz + 1);
+    char* buf = (char*)CLAW_MALLOC((size_t)sz + 1);
     if (!buf){ fclose(f); return NULL; }
     size_t r = fread(buf, 1, (size_t)sz, f);
     fclose(f);
-    if (r != (size_t)sz){ free(buf); return NULL; }
+    if (r != (size_t)sz){ CLAW_FREE(buf); return NULL; }
     buf[sz] = '\0';
     return buf;
 }
@@ -319,8 +319,8 @@ static void claw_fs_json_to_profile(claw_profile* pf, cJSON* o){
     cJSON* it;
     if ((it = cJSON_GetObjectItem(o, "api")) && cJSON_IsString(it))
         {
-            if(pf->llm.api)free(pf->llm.api);
-            pf->llm.api=strdup(it->valuestring);
+            if(pf->llm.api)CLAW_FREE(pf->llm.api);
+            pf->llm.api=CLAW_STRDUP(it->valuestring);
         }    
     // snprintf(pf->llm.api, sizeof pf->llm.api, "%s", it->valuestring);
     if ((it = cJSON_GetObjectItem(o, "model")) && cJSON_IsString(it))
@@ -438,7 +438,7 @@ char claw_util_file_save_profile(claw_profile* pf, const char* arg, char* output
     cJSON_Delete(o);
     if (!js){ if(output)snprintf(output, OutputSize, "Failed to serialize profile."); goto out; }
     int rc = claw_fs_write_file(claw_fs_g_dirpath, js);
-    free(js);
+    CLAW_FREE(js);
     if (rc != 0){ if(output)snprintf(output, OutputSize, "Failed to write"); goto out; }
     int ofs=snprintf(output, OutputSize, "Profile %u saved", pf->ID);
     r = 0;
@@ -464,7 +464,7 @@ char claw_util_file_load_profile(claw_profile* pf, const char* arg, char* output
     char* data = claw_fs_read_file(claw_fs_g_dirpath);
     if (!data){ if(output)snprintf(output, OutputSize, "Profile file not found: %s", claw_fs_g_dirpath); goto out; }
     cJSON* o = cJSON_Parse(data);
-    free(data);
+    CLAW_FREE(data);
     if (!o){ if(output)snprintf(output, OutputSize, "Failed to parse %s", claw_fs_g_dirpath); goto out; }
     claw_fs_json_to_profile(pf, o);
     cJSON_Delete(o);
@@ -516,7 +516,7 @@ char claw_util_file_save_chat(claw_profile* pf, const char* arg, char* output, u
     cJSON_Delete(o);
     if (!js){ if(output)snprintf(output, OutputSize, "Failed to serialize chat.(OOM)"); goto out; }
     int rc = claw_fs_write_file(claw_fs_g_dirpath, js);
-    free(js);
+    CLAW_FREE(js);
     if (rc != 0){ if(output)snprintf(output, OutputSize, "Failed to write %s_%s.chat",claw_fs_g_timestamp,arg); goto out; }
     if(output)snprintf(output, OutputSize, "Chat saved to %s_%s.chat",claw_fs_g_timestamp,arg);
     r = 0;
@@ -541,7 +541,7 @@ char claw_util_file_load_chat(claw_profile* pf, const char* arg, char* output, u
     char* data = claw_fs_read_file(claw_fs_g_dirpath);
     if (!data){ if(output)snprintf(output, OutputSize, "Failed to read %s", claw_fs_g_dirpath); goto out; }
     cJSON* o = cJSON_Parse(data);
-    free(data);
+    CLAW_FREE(data);
     if (!o){ if(output)snprintf(output, OutputSize, "Failed to parse %s", claw_fs_g_dirpath); goto out; }
     if (claw_fs_json_to_chat(pf, o) != 0){
         cJSON_Delete(o);
@@ -567,8 +567,7 @@ char claw_util_file_delete_chat(claw_profile* pf, const char* arg, char* output,
     }
     int i = claw_fs_chat_dir(pf, claw_fs_g_dirpath,sizeof claw_fs_g_dirpath);
     snprintf(claw_fs_g_dirpath+i,sizeof claw_fs_g_dirpath -i ,"/%s.chat",claw_fs_g_tag);
-    if (CLAW_FS_REMOVE(claw_fs_g_dirpath) != 0){ 
-        if(output)snprintf(output, OutputSize, "Failed to delete %s", claw_fs_g_tag); goto out; }
+    if (CLAW_FS_REMOVE(claw_fs_g_dirpath) != 0){if(output)snprintf(output, OutputSize, "Failed to delete %s", claw_fs_g_tag); goto out; }
     if(output)snprintf(output, OutputSize, "Chat '%s' deleted.", claw_fs_g_tag);
     r = 0;
 out:

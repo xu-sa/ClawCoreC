@@ -12,7 +12,7 @@ extern GeneralMutex ClawMutex4;
 char claw_util_toolexecute(claw_profile* pf, claw_msg* msg){
     char Opt=pf->ResourceOption;
     if(Opt==ClawDedicated){
-        msg->content=calloc(1,TOOLOUTPUTSIZE);
+        msg->content=CLAW_CALLOC(1,TOOLOUTPUTSIZE);
     }else{
         msg->content=ToolOutPut;
         if(!ClawMutex4)MUTEX_CREATE(ClawMutex4);

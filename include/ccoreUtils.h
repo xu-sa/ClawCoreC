@@ -62,6 +62,18 @@ char claw_tool_iterate(claw_toolkit** Base,unsigned char Sz,unsigned char *AtKit
 #ifndef PLATFORM_MACRO
 #define PLATFORM_MACRO
 #include <stdlib.h>
+#include <string.h>
+#define CLAW_MALLOC(size)       malloc(size)
+#define CLAW_CALLOC(n, size)    calloc((n), (size))
+#define CLAW_REALLOC(ptr, size) realloc((ptr), (size))
+#define CLAW_FREE(ptr)          free(ptr)
+static inline char* CLAW_STRDUP(const char* s){
+    size_t n = strlen(s) + 1;
+    char* p = (char*)CLAW_MALLOC(n);
+    if (p) memcpy(p, s, n);
+    return p;
+}
+
 #ifdef CLAW_LINUX
 #include <pthread.h>
 #include <semaphore.h>
@@ -113,9 +125,22 @@ typedef pthread_mutex_t *GeneralMutex;
 
 typedef HANDLE GeneralMutex; 
 #elif CLAW_ESP32
-#include "freertos/semphr.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
+#include "esp_heap_caps.h"
+#ifdef CONFIG_SPIRAM
+#undef CLAW_MALLOC
+#undef CLAW_CALLOC
+#undef CLAW_REALLOC
+#undef CLAW_FREE
+#define CLAW_HEAP_CAPS          (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+#define CLAW_MALLOC(size)       heap_caps_malloc((size), CLAW_HEAP_CAPS)
+#define CLAW_CALLOC(n, size)    heap_caps_calloc((n), (size), CLAW_HEAP_CAPS)
+#define CLAW_REALLOC(ptr, size) heap_caps_realloc((ptr), (size), CLAW_HEAP_CAPS)
+#define CLAW_FREE(ptr)          heap_caps_free(ptr)
+#endif
 
 #define SEM_CREATE(x, queue, start) \
     do { (x) = (void *)xSemaphoreCreateCounting((queue), (start)); } while (0)

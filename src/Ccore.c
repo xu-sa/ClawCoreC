@@ -124,7 +124,7 @@ static char Claw_UpdatePool_user(claw_profile* pf,claw_msg* msg,char** Raw){
     }
 end:
     if(Raw)*Raw=ret_json;
-    else if(ret_json)free(ret_json);
+    else if(ret_json)CLAW_FREE(ret_json);
     return flag;
 }
 
@@ -186,13 +186,13 @@ static void ProcessRound(claw_event* evt){
             if(evt->ChannelResponse)evt->ChannelResponse(evt->Whom,((claw_profile*)evt->profile)->ID,"[Failed when processing, round is aborted early , Cause : Tool payload cant be parsed, use /context reverse to clean up corrupted block]\n");
             break;
         case claw_round_state_ToolOutput://continue and refill RawData
-            if(RawData)free(RawData);
+            if(RawData)CLAW_FREE(RawData);
             RawData=NULL;
             break;
         }
         
     }
-    if(RawData)free(RawData);
+    if(RawData)CLAW_FREE(RawData);
 }
 
 static ClawMainLoop(ClawQueueLoop,p){
@@ -251,9 +251,9 @@ static ClawMainLoop(ClawQueueLoop,p){
         case claw_event_disconnect:
             Q->count-=1;
             CcoreMem_DeInit(pf->Memory,1);
-            free(pf->Memory);
-            if(pf->parameter.SystemPrompt)free(pf->parameter.SystemPrompt);
-            if(pf->llm.api)free(pf->llm.api);
+            CLAW_FREE(pf->Memory);
+            if(pf->parameter.SystemPrompt)CLAW_FREE(pf->parameter.SystemPrompt);
+            if(pf->llm.api)CLAW_FREE(pf->llm.api);
             pf->llm.api=NULL;
             pf->parameter.SystemPrompt=NULL;
             pf->Memory=NULL;
@@ -268,7 +268,7 @@ static ClawMainLoop(ClawQueueLoop,p){
             {
                 if(_i)_i=0;
                 else Q->count+=1;
-                pf->Memory=calloc(sizeof(CCoreMem),1);
+                pf->Memory=CLAW_CALLOC(sizeof(CCoreMem),1);
                 CcoreMem_Init(pf->Memory,pf->parameter.MemoryPage);
                 if(!pf->Memory||!pf->Memory->Mem){
                     ClawPrint("Queue Thread [%d]: Profile [%d] failed to initiate\n",Q->ID,pf->ID);    
@@ -318,7 +318,7 @@ void claw_profile_run(claw_profile* pf,EventQueue* q,char mode){
     if(!pf->Queue){//Initialize/Bind to a EventQueue
         if(q)pf->Queue=q;
         else if(mode){
-            pf->Queue=calloc(sizeof(EventQueue),1);
+            pf->Queue=CLAW_CALLOC(sizeof(EventQueue),1);
             pf->Queue->ID=IDs;
             IDs++;
         }
@@ -368,7 +368,7 @@ void claw_profile_stop(claw_profile* pf){
         SEM_DESTROY((pf->Queue->SemaphoreIn));
         SEM_DESTROY((pf->Queue->SemaphoreOut));
         unsigned int Id=pf->Queue->ID;
-        if(Id!=0)free(pf->Queue);
+        if(Id!=0)CLAW_FREE(pf->Queue);
         ClawPrint("Queue Thread [%d] is deleted\n",Id);
     }
     pf->Queue=NULL;

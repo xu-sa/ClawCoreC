@@ -145,7 +145,7 @@ static double json_double(cJSON* obj, const char* key)
 static char* json_strdup(const char* s)
 {
     size_t n = strlen(s);
-    char* p = (char*)malloc(n + 1);
+    char* p = (char*)CLAW_MALLOC(n + 1);
     if (!p) return NULL;
     memcpy(p, s, n + 1);
     return p;
@@ -264,7 +264,7 @@ void claw_util_model_free(ClawModel* outputs, int count)
 {
     if (!outputs) return;
     for (int i = 0; i < count; i++) {
-        free(outputs[i].name);
+        CLAW_FREE(outputs[i].name);
         outputs[i].name = NULL;
     }
 }

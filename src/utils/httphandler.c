@@ -35,7 +35,7 @@ static size_t curl_write(void *contents, size_t size, size_t nmemb, void *userp)
     if (b->len + total + 1 > b->cap) {
         size_t ncap = b->cap ? b->cap : 256;
         while (ncap < b->len + total + 1) ncap <<= 1;
-        char *nd = realloc(b->data, ncap);
+        char *nd = CLAW_REALLOC(b->data, ncap);
         if (!nd) return 0;
         b->data = nd;
         b->cap  = ncap;
@@ -58,7 +58,7 @@ int claw_util_Httppost(claw_profile* pf, char* *response) {
     char* header_t=header_buffer;
     if(Opt==ClawDedicated)
     {
-        header_t=calloc(1,sizeof(char)*1024);
+        header_t=CLAW_CALLOC(1,sizeof(char)*1024);
     }else{
         if(!ClawMutex3)MUTEX_CREATE(ClawMutex3);
         MUTEX_LOCK(ClawMutex3);
@@ -92,12 +92,12 @@ int claw_util_Httppost(claw_profile* pf, char* *response) {
     curl_easy_cleanup(curl);
     *response=s->data;
     if(Opt==ClawDedicated){
-        free(header_t);
+        CLAW_FREE(header_t);
     }else MUTEX_UNLOCK(ClawMutex3);
     return (int)http_code;
 fail:
     if(Opt==ClawDedicated){
-        free(header_t);
+        CLAW_FREE(header_t);
     }else MUTEX_UNLOCK(ClawMutex3);
     return -1;
 }
@@ -111,7 +111,7 @@ int claw_util_Httpget(claw_profile* pf,const char *url, char **response) {
     char* header_t=header_buffer;
     CURL *curl = curl_easy_init();
     if(Opt==ClawDedicated){
-        header_t=calloc(1,sizeof(char)*1024);
+        header_t=CLAW_CALLOC(1,sizeof(char)*1024);
     }else{
         if(!ClawMutex3)MUTEX_CREATE(ClawMutex3);
         MUTEX_LOCK(ClawMutex3);
@@ -135,18 +135,18 @@ int claw_util_Httpget(claw_profile* pf,const char *url, char **response) {
     curl_slist_free_all(headers);
     curl_easy_cleanup(curl);
     if (rc != CURLE_OK) {
-        free(s->data);
+        CLAW_FREE(s->data);
         s->data = NULL;
         http_code = -1;
     }
     *response=s->data;
     if(Opt==ClawDedicated){
-        free(header_t);
+        CLAW_FREE(header_t);
     }else MUTEX_UNLOCK(ClawMutex3);
     return (int)http_code;
 fail:
     if(Opt==ClawDedicated){
-        free(header_t);
+        CLAW_FREE(header_t);
     }else MUTEX_UNLOCK(ClawMutex3);
     return -1;
 }
@@ -174,7 +174,7 @@ static void esp_http_append(esp_http_buf_t* b, const char* src, int n) {
     if (b->len + n + 1 > b->cap) {
         int ncap = b->cap ? b->cap : 256;
         while (ncap < b->len + n + 1) ncap <<= 1;//Double each time
-        char* nd = realloc(b->data, ncap);
+        char* nd = CLAW_REALLOC(b->data, ncap);
         if (!nd) return;                 /* 扩容失败：丢弃本段，尽量不崩 */
         b->data = nd;
         b->cap  = ncap;
@@ -204,7 +204,7 @@ static esp_http_client_handle_t esp_http_new_client(const char* url,
 //JsonBuilder stream data to tx buffer
 static int esp_http_send_body(esp_http_client_handle_t client, claw_profile* pf,char* chunk,unsigned int cksz) {
     #ifndef CLAW_UTIL_ON_STACK
-    Claw_JsonBuilder_t* jb=calloc(1,sizeof(Claw_JsonBuilder_t));
+    Claw_JsonBuilder_t* jb=CLAW_CALLOC(1,sizeof(Claw_JsonBuilder_t));
     #else
     Claw_JsonBuilder_t A = {0};
     Claw_JsonBuilder_t* jb=&A;
@@ -228,12 +228,12 @@ static int esp_http_send_body(esp_http_client_handle_t client, claw_profile* pf,
         jb->sent += n;
     }
     #ifndef CLAW_UTIL_ON_STACK
-    free(jb);
+    CLAW_FREE(jb);
     #endif
     return 0;
     fail:
     #ifndef CLAW_UTIL_ON_STACK
-    free(jb);
+    CLAW_FREE(jb);
     #endif
     return -1;
 }
@@ -256,9 +256,9 @@ int claw_util_Httppost(claw_profile* pf, char** response) {
     if(!response)return -1;
     *response=NULL;
     if (Opt == ClawDedicated) {
-        header_t = calloc(1, 1024);
-        chunk=calloc(1,CLAW_HTTP_POST_BUFFER);
-        if (!chunk || !header_t) { free(chunk); free(header_t); return -1; }
+        header_t = CLAW_CALLOC(1, 1024);
+        chunk=CLAW_CALLOC(1,CLAW_HTTP_POST_BUFFER);
+        if (!chunk || !header_t) { CLAW_FREE(chunk); CLAW_FREE(header_t); return -1; }
     } else {
         if (!ClawMutex3) MUTEX_CREATE(ClawMutex3);
         MUTEX_LOCK(ClawMutex3);
@@ -281,7 +281,7 @@ int claw_util_Httppost(claw_profile* pf, char** response) {
     }
 
     *response = s->data;
-    if (Opt == ClawDedicated) { free(chunk);free(header_t); }
+    if (Opt == ClawDedicated) { CLAW_FREE(chunk);CLAW_FREE(header_t); }
     else                      { MUTEX_UNLOCK(ClawMutex3); }
     return code;
 }
@@ -298,8 +298,8 @@ int claw_util_Httpget(claw_profile* pf, const char* url, char** response) {
     if(!url)return -1;
 
     if (Opt == ClawDedicated) {
-        header_t = calloc(1, 1024);
-        if (!header_t) {  free(header_t); return -1; }
+        header_t = CLAW_CALLOC(1, 1024);
+        if (!header_t) {  CLAW_FREE(header_t); return -1; }
     } else {
         if (!ClawMutex3) MUTEX_CREATE(ClawMutex3);
         MUTEX_LOCK(ClawMutex3);
@@ -319,7 +319,7 @@ int claw_util_Httpget(claw_profile* pf, const char* url, char** response) {
     }
 
     *response = s->data;
-    if (Opt == ClawDedicated) { free(header_t); }
+    if (Opt == ClawDedicated) { CLAW_FREE(header_t); }
     else                      { MUTEX_UNLOCK(ClawMutex3); }
     return code;
 }

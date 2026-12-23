@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <CCoreMem.h>
+#include <ccoreUtils.h>
 #define indexAextendB(a,b) (a+b)
 #define BLKTYPE(it) (it.AtBlk->type)
 #define NUGGETCNT(ctx,it) (*(ctx->Mem + indexAextendB(it.AtBlk->From,0)))
@@ -56,13 +57,13 @@ char CcoreMem_Init(CCoreMem* ctx,unsigned char mem_page){
         printf("Too less Pages, default to CcoreMemReservedPage+1");
         mem_page=CcoreMemReservedPage+1;
     }
-    ctx->FirstChunk=calloc(sizeof(CcoreMemChunk),1);
+    ctx->FirstChunk=CLAW_CALLOC(sizeof(CcoreMemChunk),1);
     ctx->UseCount=0;
     ctx->MemSize=CcoreMemPAGE*mem_page;
     // ctx->MemBufSize=CcoreMemPAGE*buf_page;
     ctx->MemRestFrom=0;
     ctx->MemRestTo=ctx->MemSize-1;
-    ctx->Mem=calloc(ctx->MemSize,1);
+    ctx->Mem=CLAW_CALLOC(ctx->MemSize,1);
     // ctx->MemBuf=calloc(ctx->MemBufSize,1);
     // ctx->cache=calloc(sizeof(CcoreMemIterator)+1,1);
     if(!ctx->Mem||!ctx->FirstChunk)return CcoreMemNOMEM;
@@ -82,12 +83,12 @@ char CcoreMem_DeInit(CCoreMem* ctx,char flag){
     while (i)
     {
         first->next=i->next;
-        free(i);
+        CLAW_FREE(i);
         i=first->next;
     }
     if(!flag)return CcoreMemOK;
-    free(first);
-    free(ctx->Mem);
+    CLAW_FREE(first);
+    CLAW_FREE(ctx->Mem);
     // free(ctx->cache);
     // free(ctx->MemBuf);
     memset(ctx,0,sizeof(CCoreMem));
@@ -173,7 +174,7 @@ char CcoreMem_ReconstructChunk(CCoreMem* ctx){
                 printf("CcoreMem_ReconstructChunk():Remove Empty Chunk at Ck.%d\n",right->ChunkIndex);
                 left->next=right->next;
                 cks++;
-                free(right);
+                CLAW_FREE(right);
             }else{
                 left=right;
             }
@@ -246,7 +247,7 @@ char CcoreMem_AddBlock(CCoreMem* ctx,CcoreMemNugget** values,unsigned char count
     {
         if(CcoreMem_GetPosition(ctx,ctx->UseCount-1,&last)!=CcoreMemOK)return CcoreMemERROR;
         if(last.AtChunk->BlockOccupied==CcoreMemChunkCap){
-            CcoreMemChunk* new_chunk=calloc(sizeof(CcoreMemChunk),1);
+            CcoreMemChunk* new_chunk=CLAW_CALLOC(sizeof(CcoreMemChunk),1);
             last.AtChunk->next=new_chunk;
             new_chunk->ChunkIndex=last.AtChunk->ChunkIndex+1;
         }

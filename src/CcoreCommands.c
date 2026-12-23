@@ -150,13 +150,13 @@ static char cmd_model_fetch(claw_profile* pf)
                  p->name, code,
                  (response && response[0]) ? "\n" : "",
                  (response && response[0]) ? response : "");
-        free(response);
+        CLAW_FREE(response);
         return 1;
     }
 
-    ClawModel* list = calloc(CLAW_MAX_FETCHED_MODELS, sizeof(ClawModel));
+    ClawModel* list = CLAW_CALLOC(CLAW_MAX_FETCHED_MODELS, sizeof(ClawModel));
     if (!list) {
-        free(response);
+        CLAW_FREE(response);
         snprintf(ClawCommand.Output, CommandOutputmax, "Out of memory while parsing model list.");
         return 1;
     }
@@ -165,11 +165,11 @@ static char cmd_model_fetch(claw_profile* pf)
         snprintf(ClawCommand.Output, CommandOutputmax,
                  "Failed to parse model list from %s%s%.300s",
                  p->name, response[0] ? "\n" : "", response);
-        free(list);
-        free(response);
+        CLAW_FREE(list);
+        CLAW_FREE(response);
         return 1;
     }
-    free(response);
+    CLAW_FREE(response);
 
     unsigned int off = snprintf(ClawCommand.Output, CommandOutputmax,
                                 "Models from %s (%d%s):\n",
@@ -196,7 +196,7 @@ static char cmd_model_fetch(claw_profile* pf)
                  "  ... %d more\n", n - shown);
 
     claw_util_model_free(list, n);
-    free(list);
+    CLAW_FREE(list);
     return 0;
 }
 
@@ -251,21 +251,21 @@ static char cmd_balance(claw_profile* pf, int argc, char argv[][perparameter])
                  p->name, code,
                  (response && response[0]) ? "\n" : "",
                  (response && response[0]) ? response : "");
-        free(response);
+        CLAW_FREE(response);
         return 1;
     }
 
     if (argc > 1 && !strcmp(argv[1], "raw")) {
         snprintf(ClawCommand.Output, CommandOutputmax,
                  "Raw balance payload from %s:\n%.2200s", p->name, response);
-        free(response);
+        CLAW_FREE(response);
         return 0;
     }
 
     if (p->balance_dialect == CLAW_BALANCE_UNSUPPORTED) {
         snprintf(ClawCommand.Output, CommandOutputmax,
                  "No balance parser for provider '%s'. Raw payload:\n%.2000s", p->name, response);
-        free(response);
+        CLAW_FREE(response);
         return 0;
     }
 
@@ -273,10 +273,10 @@ static char cmd_balance(claw_profile* pf, int argc, char argv[][perparameter])
     if (claw_util_balance_parser(response, p->balance_dialect, &b) != ClawOK) {
         snprintf(ClawCommand.Output, CommandOutputmax,
                  "Failed to parse balance payload from %s:\n%.1200s", p->name, response);
-        free(response);
+        CLAW_FREE(response);
         return 1;
     }
-    free(response);
+    CLAW_FREE(response);
 
     const char* cur = b.has_currency ? b.currency : "";
     switch (p->balance_dialect) {
@@ -470,8 +470,8 @@ static char cmd_profile(claw_profile* pf, int argc, char argv[][perparameter]){
                 ret="API key refers to the Credential(string) to access LLM server which can be obtained by purchasing on selected provider's offical platform";
                 goto fail;
             }
-            if(pf->llm.api)free(pf->llm.api);
-            pf->llm.api=strdup(argv[3]);
+            if(pf->llm.api)CLAW_FREE(pf->llm.api);
+            pf->llm.api=CLAW_STRDUP(argv[3]);
             // snprintf(pf->llm.api,sizeof pf->llm.api,"%s",argv[3]);
             ret="API Updated!";
         }else
@@ -520,12 +520,12 @@ static char cmd_profile(claw_profile* pf, int argc, char argv[][perparameter]){
                 ret="Prompt defines LLM Characteristic/role/Identity/Scene, e.g. /profile set Prompt You are a helpful assistant";
                 goto fail;
             }
-            char* sp = strdup(v);
+            char* sp = CLAW_STRDUP(v);
             if (!sp){
                 ret="memory allocation failed";
                 goto fail;
             }
-            if(pf->parameter.SystemPrompt)free(pf->parameter.SystemPrompt);
+            if(pf->parameter.SystemPrompt)CLAW_FREE(pf->parameter.SystemPrompt);
             pf->parameter.SystemPrompt = sp;
             ret="SystemPrompt Updated!";
         }else 
@@ -679,12 +679,12 @@ static char cmd_context(claw_profile* pf, int argc, char argv[][perparameter]){
             snprintf(ClawCommand.Output,CommandOutputmax,
                 "Compact Completed!\n%s\n",msg.content
             );
-            if(ret_)free(ret_);
+            if(ret_)CLAW_FREE(ret_);
             pf->parameter.tool_choice=tc;
             goto success;
         }
 compactfail:
-        if(ret_)free(ret_);
+        if(ret_)CLAW_FREE(ret_);
         Claw_CleanUp(pf,0x01<<3);
         pf->parameter.tool_choice=tc;
 

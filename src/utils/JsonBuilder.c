@@ -48,7 +48,7 @@ static void FieldEsc(Claw_JsonBuilder_t* t, ClawJsonSeg* out, const char* s)
             if (cap > 0x7FFFFFFFu) { cap = need + 1; break; }
             cap <<= 1;
         }
-        char* nd = (char*)realloc(t->esc, cap);
+        char* nd = (char*)CLAW_REALLOC(t->esc, cap);
         if (!nd) { out->ptr = ""; out->len = 0; return; }
         t->esc = nd;
         t->esc_cap = cap;
@@ -320,7 +320,7 @@ void Claw_Utils_JsonBuilder_GetSize(Claw_JsonBuilder_t* t)
     ResetWalker(t);
 
     /* FieldEsc fills t->esc for one field at a time; drop any previous one. */
-    if (t->esc) { free(t->esc); t->esc = NULL; t->esc_cap = 0; }
+    if (t->esc) { CLAW_FREE(t->esc); t->esc = NULL; t->esc_cap = 0; }
 
     for (;;) {
         ClawJsonSeg s;
@@ -334,7 +334,7 @@ void Claw_Utils_JsonBuilder_GetSize(Claw_JsonBuilder_t* t)
 
     /* Size pass is done; Build() will re-escape each field as it streams it.
      * Free here so a caller that never reaches Build() does not leak. */
-    if (t->esc) { free(t->esc); t->esc = NULL; t->esc_cap = 0; }
+    if (t->esc) { CLAW_FREE(t->esc); t->esc = NULL; t->esc_cap = 0; }
     ResetWalker(t);
 }
 
@@ -364,7 +364,7 @@ unsigned int Claw_Util_JsonBuilder_Build(char* buffer, unsigned int bfsize, Claw
     /* Last segment "]}": once completely emitted, release the one-field
      * escape scratch so streaming leaves no allocation behind. */
     if (t->state.code == parser_state_finished && t->state.seg != 0 && t->esc) {
-        free(t->esc);
+        CLAW_FREE(t->esc);
         t->esc = NULL;
         t->esc_cap = 0;
     }
