@@ -34,7 +34,7 @@ typedef struct
 {
     char ChunkIndex;
     unsigned int InUse;
-    unsigned int BlockOccupied;
+    // unsigned int BlockOccupied;//deprecated: chunk expansion now uses physical slot index, no longer maintained
     void* next;
     CcoreMemBlock BlkArray[CcoreMemChunkCap];//system prompt excluded 
 }CcoreMemChunk;
@@ -87,7 +87,7 @@ char CcoreMem_RemoveBlock(CCoreMem* ctx,unsigned int index);
 char CcoreMem_GetBlock(CCoreMem* ctx,unsigned int index,unsigned char* count,CcoreMemNugget* outputs);
 
 //Manually perform memory structure compacting and free memory partially 
-char CcoreMem_ReconstructChunk(CCoreMem* ctx);
+char CcoreMem_Compact(CCoreMem* ctx);
 
 //delete all heap memory allocated on context
 //@param flag: 1 to force deinitialize , 0 to only reset usage but keep allocated memory

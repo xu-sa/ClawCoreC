@@ -79,12 +79,19 @@ char CcoreMem_DeInit(CCoreMem* ctx,char flag){
     ctx->RemvCount=0;
     ctx->UseCount=0;
     CcoreMemChunk* first=ctx->FirstChunk;
-    CcoreMemChunk* i=first->next;
-    while (i)
-    {
-        first->next=i->next;
-        CLAW_FREE(i);
-        i=first->next;
+    if(first){
+        CcoreMemChunk* i=first->next;
+        while (i)
+        {
+            first->next=i->next;
+            CLAW_FREE(i);
+            i=first->next;
+        }
+        first->next=NULL;
+        first->ChunkIndex=0;
+        first->InUse=0;
+        // first->BlockOccupied=0;
+        memset(first->BlkArray,0,sizeof(first->BlkArray));
     }
     if(!flag)return CcoreMemOK;
     CLAW_FREE(first);
@@ -96,20 +103,23 @@ char CcoreMem_DeInit(CCoreMem* ctx,char flag){
     return CcoreMemOK;
 }
  
-static char CcoreMem_RemoveBlock_(CCoreMem* ctx,unsigned int index,char flag){
+// static char CcoreMem_RemoveBlock_(CCoreMem* ctx,unsigned int index,char flag){
+
+char CcoreMem_RemoveBlock(CCoreMem* ctx,unsigned int index){
     CcoreMemIterator pos={0};
     if(CcoreMemOK!=CcoreMem_GetPosition(ctx,index,&pos))return CcoreMemERROR;
     ctx->RemvCount++;
-    pos.AtChunk->InUse--;
+    if(pos.AtChunk->InUse>0)pos.AtChunk->InUse--;
+    // pos.AtChunk->BlockOccupied=pos.AtChunk->InUse;
     BLKTYPE(pos)=0;
     *(ctx->cache)=0;
     ctx->UseCount--;
     unsigned int cleanupsize=indexLength(pos.AtBlk->From,pos.AtBlk->To);
     ctx->MemUsedSize-=cleanupsize;
-    if(ctx->RemvCount==CcoreMemAutoDeletion){CcoreMem_ReconstructChunk(ctx);ctx->RemvCount=0;}
-    if(flag){
+    if(ctx->RemvCount==CcoreMemAutoDeletion){CcoreMem_Compact(ctx);ctx->RemvCount=0;}
+    if(index==0){//try to extend available space indicator
         CcoreMemIterator pos2={0};
-        if(ctx->MemRestTo==ctx->MemSize-1)ctx->MemRestFrom=0;
+        if(ctx->MemRestTo==ctx->MemSize-1)ctx->MemRestFrom=0;//pointer jump back to start
         if(CcoreMem_GetPosition(ctx,0,&pos2)==CcoreMemOK){
             if(pos2.AtBlk->From==0)ctx->MemRestTo=ctx->MemSize-1;
             else if(pos2.AtBlk->From!=pos.AtBlk->To+1)ctx->MemRestTo=pos2.AtBlk->From-1;
@@ -125,69 +135,76 @@ static char CcoreMem_RemoveBlock_(CCoreMem* ctx,unsigned int index,char flag){
     return CcoreMemOK;
 }
 
-char CcoreMem_RemoveBlock(CCoreMem* ctx,unsigned int index){
-    return CcoreMem_RemoveBlock_(ctx,index,index==0?1:0);
-}
+// char CcoreMem_RemoveBlock(CCoreMem* ctx,unsigned int index){
+//     return CcoreMem_RemoveBlock_(ctx,index,index==0?1:0);
+// }
 
-char CcoreMem_ReconstructChunk(CCoreMem* ctx){
+char CcoreMem_Compact(CCoreMem* ctx){
+    if(!ctx||!ctx->FirstChunk)return CcoreMemERROR;
     char cks=0;
     unsigned int blks=0;
-    
+    *(ctx->cache)=0;
     {
-        //move chunk elements to empty slots to compact structure
-    CcoreMemIterator EmptySlot={0};
-    CcoreMemIterator it={
-        .AtBlk=ctx->FirstChunk->BlkArray,
-        .AtChunk=ctx->FirstChunk,
-        .InChunkAbsIndex=0
-    };
-    for(unsigned int i=0;i<ctx->UseCount+ctx->RemvCount;i++)
-    {
-        char type=BLKTYPE(it);
-        if(type==0){
-            if(!EmptySlot.AtBlk){
-                EmptySlot.AtBlk=it.AtBlk,
-                EmptySlot.AtChunk=it.AtChunk;
-                EmptySlot.InChunkAbsIndex=it.InChunkAbsIndex;
+        //move chunk elements to empty slots to compact structure (scan the whole chunk chain)
+        CcoreMemIterator EmptySlot={0};
+        CcoreMemIterator it={
+            .AtBlk=ctx->FirstChunk->BlkArray,
+            .AtChunk=ctx->FirstChunk,
+            .InChunkAbsIndex=0
+        };
+        while(it.AtChunk)
+        {
+            char type=BLKTYPE(it);
+            if(type==0){
+                if(!EmptySlot.AtBlk){
+                    EmptySlot.AtBlk=it.AtBlk;
+                    EmptySlot.AtChunk=it.AtChunk;
+                    EmptySlot.InChunkAbsIndex=it.InChunkAbsIndex;
+                }
+                blks++;
+            }else if(EmptySlot.AtBlk){
+                BLKTYPE(EmptySlot)=type;
+                EmptySlot.AtBlk->From=it.AtBlk->From;
+                EmptySlot.AtBlk->To=it.AtBlk->To;
+                EmptySlot.AtChunk->InUse++;
+                it.AtChunk->InUse--;
+                BLKTYPE(it)=0;
+                CcoreIterate(&EmptySlot);
             }
-           blks++;
+            CcoreIterate(&it);
         }
-        if(type!=0&&EmptySlot.AtBlk){
-            BLKTYPE(EmptySlot)=type;
-            EmptySlot.AtBlk->From=it.AtBlk->From;
-            EmptySlot.AtBlk->To=it.AtBlk->To;
-            EmptySlot.AtChunk->InUse++;
-            it.AtChunk->InUse--;
-            BLKTYPE(it)=0;
-            CcoreIterate(&EmptySlot);
-        }
-        CcoreIterate(&it);
-    }
     }
     {
         //delete empty chunks
         CcoreMemChunk* left=ctx->FirstChunk;
-        CcoreMemChunk* right=left->next;
+        CcoreMemChunk* right=(CcoreMemChunk*)left->next;
         while (right)
         {
             if(right->InUse==0){
-                printf("CcoreMem_ReconstructChunk():Remove Empty Chunk at Ck.%d\n",right->ChunkIndex);
+                // printf("CcoreMem_Compact():Remove Empty Chunk at Ck.%d\n",right->ChunkIndex);
                 left->next=right->next;
                 cks++;
                 CLAW_FREE(right);
             }else{
                 left=right;
             }
-            right=left->next;
+            right=(CcoreMemChunk*)left->next;
         }
-        left->BlockOccupied=left->InUse;
         char idx=0;
-        for (CcoreMemChunk* i = ctx->FirstChunk; i!=NULL; i=i->next)
+        for (CcoreMemChunk* i = ctx->FirstChunk; i!=NULL; i=(CcoreMemChunk*)i->next)
         {
             i->ChunkIndex=idx;
+            i->InUse=0;
+            if(i->next){//非末尾 chunk 在压缩后必然填满 40 槽，无需逐槽统计
+                i->InUse=CcoreMemChunkCap;
+            }else{
+                for(char slot=0; slot<CcoreMemChunkCap; slot++)
+                    if(i->BlkArray[slot].type!=0)i->InUse++;
+            }
+            // i->BlockOccupied=i->InUse;
             idx++;
         }
-        printf("CcoreMem_ReconstructChunk(): Completed Cleaning, Cleaned %dCks %dBlks, Remaining %dCks %dBlks\n",cks,blks,idx,ctx->UseCount);   
+        // printf("CcoreMem_Compact(): Completed Cleaning, Cleaned %dCks %dBlks, Remaining %dCks %dBlks\n",cks,blks,idx,ctx->UseCount);   
     }
     ctx->RemvCount=0;
     return CcoreMemOK;
@@ -240,18 +257,21 @@ char CcoreMem_AddBlock(CCoreMem* ctx,CcoreMemNugget** values,unsigned char count
         //     (float)Query/ctx->MemSize
         // );
         cleanup=1;
-        CcoreMem_RemoveBlock_(ctx,0,1);
+        // CcoreMem_RemoveBlock_(ctx,0,1);
+        if(CcoreMem_RemoveBlock(ctx,0)==CcoreMemERROR)return CcoreMemERROR;
     }
     //locate the block to be recorded on
     if(ctx->UseCount!=0)
     {
         if(CcoreMem_GetPosition(ctx,ctx->UseCount-1,&last)!=CcoreMemOK)return CcoreMemERROR;
-        if(last.AtChunk->BlockOccupied==CcoreMemChunkCap){
+        if(last.InChunkAbsIndex==CcoreMemChunkCap-1&&!last.AtChunk->next){
             CcoreMemChunk* new_chunk=CLAW_CALLOC(sizeof(CcoreMemChunk),1);
+            if(!new_chunk)return CcoreMemNOMEM;
             last.AtChunk->next=new_chunk;
             new_chunk->ChunkIndex=last.AtChunk->ChunkIndex+1;
         }
         CcoreIterate(&last);
+        if(!last.AtChunk||!last.AtBlk)return CcoreMemERROR;
     }else{
         last.AtBlk=ctx->FirstChunk->BlkArray;
         last.AtChunk=ctx->FirstChunk;
@@ -286,7 +306,7 @@ char CcoreMem_AddBlock(CCoreMem* ctx,CcoreMemNugget** values,unsigned char count
 
     ctx->UseCount++;
     last.AtChunk->InUse++;
-    last.AtChunk->BlockOccupied++;
+    // last.AtChunk->BlockOccupied=last.AtChunk->InUse;
     BLKTYPE(last)=type;
     ctx->MemUsedSize+=Query;
     // *(ctx->cache)=0;

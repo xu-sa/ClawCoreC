@@ -619,7 +619,7 @@ static char cmd_context(claw_profile* pf, int argc, char argv[][perparameter]){
     //         goto fail;
     //     }
     //     unsigned int before = pf->Memory->RemvCount;
-    //     CcoreMem_ReconstructChunk(pf->Memory);
+    //     CcoreMem_Compact(pf->Memory);
     //     snprintf(ClawCommand.Output, CommandOutputmax,
     //              "Chat compressed: %u empty Blks are removed", before);
     // }else

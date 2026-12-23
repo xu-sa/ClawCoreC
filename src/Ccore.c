@@ -94,7 +94,7 @@ char Claw_CleanUp(claw_profile* pf,char flag){
     }
     }
     
-    if(flag>>2 & 0x01)CcoreMem_ReconstructChunk(pf->Memory);//conduct cleanup operation to compress memory usage
+    if(flag>>2 & 0x01)CcoreMem_Compact(pf->Memory);//conduct cleanup operation to compress memory usage
     return ClawOK;
 }
 

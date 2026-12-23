@@ -54,7 +54,7 @@ lib/cJSON/        第三方 cJSON（工具定义、余额、文件持久化用�
 src/
   Ccore.c         核心：EventQueue 定义与队列线程、profile 生命周期(run/stop)、
                   ProcessRound 一轮对话状态机、claw_AddMsg/claw_GetMsg
-  CcoreMem.c      内存池实现（Init/AddBlock/RemoveBlock/GetBlock/ReconstructChunk/GetPosition）
+  CcoreMem.c      内存池实现（Init/AddBlock/RemoveBlock/GetBlock/Compact/GetPosition）
   CcoreCommands.c "/" 前缀运行时命令（help/toolkit/model/fetch/balance/profile/context）
   Ccoredata.c     全局数据：ClawProvider 表（能力/方言）+ 全局锁 Mutex1..7 定义
   Ccoretoolkit.c  toolkit 全局注册表 + profile 挂载/卸载/assign
@@ -199,7 +199,7 @@ block = [metadata: 块内 nugget 数(1B) + 每个 nugget 的 name长度(1B) / va
 block 元信息用链表式 `CcoreMemChunk`（每 chunk `CcoreMemChunkCap=40` 个 `CcoreMemBlock`）管理。关键操作：
 
 - `AddBlock`：空间不足时自动删最旧 block（`RemoveBlock_(ctx,0,1)`）腾位；单个 value 超过池大小或元数据区装不下则失败
-- `RemoveBlock`：**惰性删除**（type 置 0、`RemvCount++`），攒满 `CcoreMemAutoDeletion=21` 才触发 `ReconstructChunk`（搬移压缩 + 回收空 chunk）
+- `RemoveBlock`：**惰性删除**（type 置 0、`RemvCount++`），攒满 `CcoreMemAutoDeletion=21` 才触发 `CcoreMem_Compact`（搬移压缩 + 回收空 chunk）
 - `GetBlock`：读回 nugget 数组；`claw_GetMsg` 据此还原 `claw_msg`
 - `GetPosition`：按索引定位 block，带 `ctx->cache` 迭代缓存
 
