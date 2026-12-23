@@ -514,7 +514,7 @@ char claw_util_file_save_chat(claw_profile* pf, const char* arg, char* output, u
     cJSON* o = claw_fs_chat_to_json(pf);
     char* js = cJSON_Print(o);
     cJSON_Delete(o);
-    if (!js){ if(output)snprintf(output, OutputSize, "Failed to serialize chat."); goto out; }
+    if (!js){ if(output)snprintf(output, OutputSize, "Failed to serialize chat.(OOM)"); goto out; }
     int rc = claw_fs_write_file(claw_fs_g_dirpath, js);
     free(js);
     if (rc != 0){ if(output)snprintf(output, OutputSize, "Failed to write %s_%s.chat",claw_fs_g_timestamp,arg); goto out; }
@@ -566,8 +566,9 @@ char claw_util_file_delete_chat(claw_profile* pf, const char* arg, char* output,
         goto out;
     }
     int i = claw_fs_chat_dir(pf, claw_fs_g_dirpath,sizeof claw_fs_g_dirpath);
-    snprintf(claw_fs_g_dirpath+i,sizeof claw_fs_g_dirpath -i ,"/%s",claw_fs_g_tag);
-    if (CLAW_FS_REMOVE(claw_fs_g_dirpath) != 0){ if(output)snprintf(output, OutputSize, "Failed to delete %s", claw_fs_g_dirpath); goto out; }
+    snprintf(claw_fs_g_dirpath+i,sizeof claw_fs_g_dirpath -i ,"/%s.chat",claw_fs_g_tag);
+    if (CLAW_FS_REMOVE(claw_fs_g_dirpath) != 0){ 
+        if(output)snprintf(output, OutputSize, "Failed to delete %s", claw_fs_g_tag); goto out; }
     if(output)snprintf(output, OutputSize, "Chat '%s' deleted.", claw_fs_g_tag);
     r = 0;
 out:
