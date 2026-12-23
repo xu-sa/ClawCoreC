@@ -221,7 +221,9 @@ static int claw_fs_collect(const char* dir, const char* ext, char names[][CLAW_F
         size_t l = strlen(d.name);
         if (ext){
             size_t el = strlen(ext);
-            if (l <= el || strcmp(d.name + l - el, ext) != 0)
+            if (l < el || strcmp(d.name + l - el, ext) != 0)
+                continue;
+            if (claw_fs_dir_is_dir(&d, dir))
                 continue;
             snprintf(names[n], CLAW_FS_NAME_MAX, "%.*s", (int)(l - el), d.name);//neglect 'ext' 
         } else {
@@ -495,7 +497,8 @@ char claw_util_file_list_chat(claw_profile* pf, const char* arg, char* output, u
         off += snprintf(output + off, OutputSize - off, "Chats for profile %u (%d):\n", pf->ID, n);
         for (int i = 0; i < n; i++){
             if (off >= OutputSize) break;
-            off += snprintf(output + off, OutputSize - off, "  %d. %s\n", i + 1, claw_fs_g_names[i]);
+            const char* nm = claw_fs_g_names[i][0] ? claw_fs_g_names[i] : "(unnamed)";
+            off += snprintf(output + off, OutputSize - off, "  %d. %s\n", i + 1, nm);
         }
     }
     MUTEX_UNLOCK(ClawMutex5);
