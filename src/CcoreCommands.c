@@ -596,11 +596,7 @@ static char cmd_context(claw_profile* pf, int argc, char argv[][perparameter]){
         return cmd_fs_dispatch(claw_util_file_list_chat, pf, NULL, "list chats");
     }else
     if(!strcmp(argv[1],"save")){
-        if(argc<3){
-            argv[2][0]='\0';
-            // ret="expect a <tag> to save as";
-            // goto fail;
-        }
+        if(argc<3) argv[2][0]='\0';
         return cmd_fs_dispatch(claw_util_file_save_chat, pf, argv[2], "save chat");
     }else
     if(!strcmp(argv[1],"load")){

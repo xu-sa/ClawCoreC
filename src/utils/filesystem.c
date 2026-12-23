@@ -508,17 +508,32 @@ char claw_util_file_save_chat(claw_profile* pf, const char* arg, char* output, u
     MUTEX_LOCK(ClawMutex5);
     int i = claw_fs_chat_dir(pf, claw_fs_g_dirpath, sizeof claw_fs_g_dirpath);
     claw_fs_mkdir_p(claw_fs_g_dirpath);
-    claw_time_prefix(claw_fs_g_timestamp,sizeof claw_fs_g_timestamp);
-    if(arg&&*arg!='\0')snprintf(claw_fs_g_dirpath+i,sizeof claw_fs_g_dirpath-i,"/%s_%s.chat",claw_fs_g_timestamp,arg);
-    else snprintf(claw_fs_g_dirpath+i,sizeof claw_fs_g_dirpath-i,"/default.chat");
+    int w;
+    if (arg && *arg){
+        if (!claw_fs_tag_valid(arg)){
+            if(output)snprintf(output, OutputSize, "Invalid chat tag '%s'", arg);
+            goto out;
+        }
+        if (!claw_time_prefix(claw_fs_g_timestamp, sizeof claw_fs_g_timestamp)){
+            if(output)snprintf(output, OutputSize, "Failed to build chat timestamp");
+            goto out;
+        }
+        w = snprintf(claw_fs_g_dirpath+i,sizeof claw_fs_g_dirpath-i,"/%s_%s.chat",claw_fs_g_timestamp,arg);
+    } else {
+        w = snprintf(claw_fs_g_dirpath+i,sizeof claw_fs_g_dirpath-i,"/default.chat");
+    }
+    if (w < 0 || (size_t)w >= sizeof claw_fs_g_dirpath - (size_t)i){
+        if(output)snprintf(output, OutputSize, "Chat tag is too long");
+        goto out;
+    }
     cJSON* o = claw_fs_chat_to_json(pf);
     char* js = cJSON_Print(o);
     cJSON_Delete(o);
     if (!js){ if(output)snprintf(output, OutputSize, "Failed to serialize chat.(OOM)"); goto out; }
     int rc = claw_fs_write_file(claw_fs_g_dirpath, js);
     CLAW_FREE(js);
-    if (rc != 0){ if(output)snprintf(output, OutputSize, "Failed to write %s_%s.chat",claw_fs_g_timestamp,arg); goto out; }
-    if(output)snprintf(output, OutputSize, "Chat saved to %s_%s.chat",claw_fs_g_timestamp,arg);
+    if (rc != 0){ if(output)snprintf(output, OutputSize, "Failed to write %s", claw_fs_g_dirpath + i + 1); goto out; }
+    if(output)snprintf(output, OutputSize, "Chat saved to %s", claw_fs_g_dirpath + i + 1);
     r = 0;
     claw_fs_chat_dir(pf, claw_fs_g_dirpath, sizeof claw_fs_g_dirpath);
     claw_fs_prune_oldest(claw_fs_g_dirpath, ".chat", CLAW_FS_MAX_ITEMS_PER_DIR);
