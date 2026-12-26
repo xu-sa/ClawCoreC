@@ -80,35 +80,3 @@ endif()
 target_link_libraries(ClawCore PRIVATE ${LIB_PATH} cJSON)
 
 add_subdirectory(./app)
-
-# ---- 安装 / 卸载（系统级安装）----
-# 安装:   cmake --install build                # 默认 prefix = /usr/local
-#         cmake --install build --prefix /usr  # Arch 建议装到 /usr
-# 卸载:   sudo cmake --build build --target uninstall
-include(GNUInstallDirs)
-
-install(TARGETS ClawCore
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
-
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-    FILES_MATCHING PATTERN "*.h"
-)
-
-install(CODE "message(STATUS \"ClawCore 已安装。若安装到系统库目录，建议运行 sudo ldconfig 刷新动态库缓存。\")")
-
-# 生成卸载脚本：读取 build/install_manifest.txt 删除已安装文件
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/cmake_uninstall.cmake.in
-    ${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake
-    @ONLY
-)
-if(NOT TARGET uninstall)
-    add_custom_target(uninstall
-        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake
-        COMMENT "Uninstalling ClawCore"
-    )
-endif()
