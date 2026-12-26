@@ -28,3 +28,9 @@ target_include_directories(ClawCoreTest PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../include
     cJSON
 )
+if(NOT DEFINED ENV{TOOLCHAIN_WINDOWS} AND NOT DEFINED ENV{TOOLCHAIN_ESP32})
+set_target_properties(ClawCoreTest PROPERTIES
+    BUILD_RPATH "$ORIGIN/../lib"
+    BUILD_RPATH_USE_ORIGIN TRUE
+)
+endif()
