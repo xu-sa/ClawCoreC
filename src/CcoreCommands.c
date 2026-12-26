@@ -24,12 +24,6 @@ static struct
 extern GeneralMutex ClawMutex1;
 extern claw_toolkit* ClawToolKits[];
 extern unsigned char ClawToolKits_count;
-
-// extern char claw_util_file_save_profile(claw_profile* pf, const char* arg, char* output, unsigned int OutputSize);
-// extern char claw_util_file_load_profile(claw_profile* pf, const char* arg, char* output, unsigned int OutputSize);
-// extern char claw_util_file_list_chat(claw_profile* pf, const char* arg, char* output, unsigned int OutputSize);
-// extern char claw_util_file_save_chat(claw_profile* pf, const char* arg, char* output, unsigned int OutputSize);
-
 static char cmd_help(claw_profile* pf, int argc, char argv[][perparameter]);
 static char cmd_tool(claw_profile* pf, int argc, char argv[][perparameter]);
 static char cmd_model(claw_profile* pf, int argc, char argv[][perparameter]);
@@ -51,10 +45,6 @@ CommandTable[] = {
         "\n\noff <name> - disable a toolkit for this profile"
         "\n\ton <name> - enable a toolkit for this profile" , cmd_tool
     },
-    // {"model",
-    //     "list models of the current provider"
-    //     "\n\tls - fetch and list models (no cache is kept)", cmd_model
-    // },
     {"fetch",
         "alias of '/model ls (deprecated) , list models of the current provider'", cmd_model
     },
@@ -66,7 +56,6 @@ CommandTable[] = {
         "manage profile"
         "\n\tstatus - Show current profile status, option marked with '*' can be modified using 'set'"
         "\n\tset <option> <value> - To set a value to option, leave 'value' empty to get hint on each option"
-        //"\n\tls - Show profile cached in file"
         "\n\tsave - save current profile as file"
         "\n\tload - load profile from file",cmd_profile
     },
@@ -79,7 +68,7 @@ CommandTable[] = {
         "\n\tdelete <number> - permanently delete a cache file"
         "\n\tcompact - to compact current context"
         "\n\tclean - Clean up context for a new conversation"
-        "\n\treverse - to reverse the chat to previous round by deleting last round"
+        "\n\twithdraw - to withdraw the chat to previous round by deleting last round"
         "\n\tshow [from <n>] - Show a compact summary of the context, optionally starting at message n (1-based)",cmd_context
     },
     {NULL, NULL, NULL}
@@ -100,10 +89,6 @@ static char cmd_fs_dispatch(char (*hook)(claw_profile*, const char*, char*, unsi
     return 0;
 }
 
-static const ClawProvider* cmd_provider(claw_profile* pf)
-{
-    return claw_provider_get((unsigned char)pf->llm.Provider);
-}
 
 static const char* cmd_modality_in(char m)
 {
@@ -125,9 +110,6 @@ static const char* cmd_modality_out(char m)
     return "?";
 }
 
-/* Fetch the current provider's model list, print it, then release it.
- * Nothing is cached across calls.
- * 0 = success, 1 = failure (reason in ClawCommand.Output). */
 static char cmd_model_fetch(claw_profile* pf)
 {
     const ClawProvider* p = cmd_provider(pf);
@@ -638,7 +620,8 @@ static char cmd_context(claw_profile* pf, int argc, char argv[][perparameter]){
         char* ret_=NULL; 
         char tc=pf->parameter.tool_choice;
         pf->parameter.tool_choice=0;
-        int ret_code = claw_util_Httppost(pf,&ret_);
+        Claw_JsonBuilder_t jb={0};
+        int ret_code = claw_util_Httppost(pf,&jb,NULL,&ret_);
         if(ret_==NULL){
             ret="Failed to Receive from server, no payload";
             goto compactfail;
@@ -663,13 +646,13 @@ static char cmd_context(claw_profile* pf, int argc, char argv[][perparameter]){
             msg.type=claw_message_type_user;
             msg.content="Summarize Previous Context with concise phases";
             if(claw_AddMsg(pf,&msg)==ClawError){
-                ret="Failed when adding a new message, context is cleaned instead";
+                ret="Failed when adding a new message, context is cleaned though";
                 goto compactfail;
             }
             msg.type=claw_message_type_llm;
             msg.content=content_;
             if(claw_AddMsg(pf,&msg)==ClawError){
-                ret="Failed when adding a new message, context is cleaned instead";
+                ret="Failed when adding a new message, context is cleaned though";
                 goto compactfail;
             }
             snprintf(ClawCommand.Output,CommandOutputmax,
@@ -691,9 +674,9 @@ compactfail:
         snprintf(ClawCommand.Output,CommandOutputmax,"Successfully Cleaned and Reloaded context");
         goto success;
     }else
-    if(!strcmp(argv[1],"reverse")){
+    if(!strcmp(argv[1],"withdraw")){
         if(!pf->Memory || pf->Memory->UseCount == 0){
-            ret="no chat to reverse";
+            ret="no chat to withdraw";
             goto fail;
         }
         unsigned int before_=pf->Memory->UseCount; 

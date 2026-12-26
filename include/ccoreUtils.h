@@ -216,7 +216,7 @@ typedef struct {
     unsigned char models_dialect;
     unsigned char balance_dialect;
 } ClawProvider;
-
+#define cmd_provider(pf) claw_provider_get((unsigned char)pf->llm.Provider)
 const ClawProvider* claw_provider_get(unsigned char index);
 unsigned char claw_provider_count(void);
 
@@ -295,7 +295,14 @@ void Claw_Utils_JsonBuilder_GetSize(Claw_JsonBuilder_t* t);
 unsigned int Claw_Util_JsonBuilder_Build(char* dest,unsigned int bfsize,Claw_JsonBuilder_t* t);
 
 //httphandler.c
-int claw_util_Httppost(claw_profile* pf, char**response);
+/* POST to the profile's chat_url.
+ * - stream_payload != NULL: stream the request body from the JsonBuilder
+ *   (this call sets stream_payload->pf = pf and runs GetSize).
+ * - stream_payload == NULL: send raw_payload as-is; when raw_payload is
+ *   NULL or empty, an empty JSON object "{}" is sent.
+ * *response receives the raw response body (caller frees); returns HTTP code. */
+int claw_util_Httppost(claw_profile* pf, Claw_JsonBuilder_t* stream_payload,
+                       const char* raw_payload, char**response);
 int claw_util_Httpget(claw_profile* pf,const char *url, char **response);
 
 //timestamp.c

@@ -213,6 +213,7 @@ block 元信息用链表式 `CcoreMemChunk`（每 chunk `CcoreMemChunkCap=40` �
 - 请求体**不整体 malloc**：`curl_read`（`CURLOPT_READFUNCTION`）调 `Claw_Util_JsonBuilder_Build` 按字节流式填充发送缓冲；`Claw_Utils_JsonBuilder_GetSize` 先用同一套段遍历算总长（`CURLOPT_POSTFIELDSIZE_LARGE`）。`Claw_JsonBuilder_t` 只有固定大小状态字段 + `numscratch[64]`，无柔性数组。
 - 响应用 `curl_write` 动态 realloc 收集，`*response` 返回完整 body（所有权交调用方 free）。
 - `pf->ResourceOption`：`ClawDedicated` → `calloc` 独立缓冲、不加锁；`ClawShared` → 复用文件级静态 `header_buffer` + `Mutex3` 串行化。
+- `claw_util_Httppost(pf, stream_payload, raw_payload, &response)` 同时支持两种请求体：`stream_payload != NULL` 时走 `JsonBuilder` 流式生成（函数内部设置 `pf` 并 `GetSize`）；`stream_payload == NULL` 时直接 POST `raw_payload`，`raw_payload` 为 NULL/空串则发送 `"{}"`。这样命令错误解释等一次性请求只需传 `NULL, body` 即可复用同一套 provider `chat_url`/Bearer 鉴权/`ClawShared` 锁逻辑，不触碰 `pf->Memory`。
 - ESP32 分支用 `esp_http_client`（流式发送请求体、动态收集响应、可选 `CLAW_ESP_SKIP_TLS_VERIFY` 跳过证书校验），保持相同的 `ClawDedicated`/`ClawShared` 语义。
 
 ### 5.5 请求 JSON 构建（JsonBuilder.c）
@@ -261,7 +262,7 @@ profile 与 chat 的 list/save/load/delete，全部 cJSON。数据根目录（`R
 命令以可选 `/` 开头，空格分词（最多 `parametermax=5` 参数、每个 ≤80 字节），输出写入静态 `ClawCommand.Output`（`CommandOutputmax=1024*3=3072`）返回。命令表：
 
 - `/help`
-- `/toolkit ls | enable <name> | disable <name>`
+- `/toolkit ls | on <name> | off <name>`
 - `/model ls`（`/model list`、`/fetch` 为兼容别名）：按当前 provider 方言**每次现场拉取**模型列表并打印，打印完立即 `free`，不做任何全局缓存；无参数 `/model` 仅打印当前 provider/model/models API 信息
 - `/balance [raw]`：查当前 provider 余额并按方言格式化；`raw` 输出原始 JSON
 - `/profile status | set <opt> <v> | ls | save | load`（`set` 支持 `MaxTokens/MaxMessage/Topp/Temperature/ToolMode/ReasoningEft/Api/Model/Provider/Prompt/MemoryPage`；`Provider` 接受 1-based 索引或 provider 名）
@@ -304,7 +305,7 @@ profile 与 chat 的 list/save/load/delete，全部 cJSON。数据根目录（`R
 3. ✅ 不影响（勿再当缺陷）——`user_img` 标志位初始值 = 2（"one for GetSize one for Building"），`GetSize`/`Build` 两遍 `claw_GetMsg` 各消费一次，两遍都能读到图片段，多模态请求正常（§5.3/§5.5）。
 4. **`stream=true` 无 SSE 解析**：请求写 `stream` 但响应按完整 JSON 收集，语义不一致（`ccoreAPI.h` 已标注 "leave constant False"）。
 5. ✅ 已在队列线程内检查（勿再当缺陷）——`new_connection` 分支里 `calloc` + `CcoreMem_Init` 之后检查 `!pf->Memory || !pf->Memory->Mem`，成功才置 `pf->state=1`；调用方以 `pf->state` 判断该 profile 是否初始化成功。
-6. **`/profile set` 部分分支在 `argc<3` 时直接访问 `argv[2]`**：仅 2 个参数（如 `/profile set`）时存在越界风险（多数分支用 `argc<4` 兜底，但 Provider/Api 等分支先取 `argv[2]`）。
+6. ✅ 已修复（勿再当缺陷）——`/profile set` 现在要求 `argc>=3`
 7. **模型列表/余额只用当前 profile 的一份 `llm.api`**：没有 per-provider key。
 8. **`main.c` 硬编码 API key、`Img` 传二进制**：仅演示代码，不改。
 9. **`Claw_Command` 输出是全局静态缓冲，且 `Mutex1` 现由调用方在 response 之后解锁**：`Claw_Command` 内部加锁但不再解锁，`Ccore.c` 的 `claw_event_UserCommand` 分支在 `ChannelResponse` 后才 `MUTEX_UNLOCK(ClawMutex1)`；返回指针需在解锁前用完/拷贝（通过事件队列调用时由队列循环保证）。直接调用 `Claw_Command` 的宿主必须自己解锁 `ClawMutex1`。

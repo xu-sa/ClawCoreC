@@ -46,14 +46,14 @@ static size_t curl_write(void *contents, size_t size, size_t nmemb, void *userp)
     return total;
 }
 
-int claw_util_Httppost(claw_profile* pf, char* *response) {
+int claw_util_Httppost(claw_profile* pf, Claw_JsonBuilder_t* stream_payload,
+                       const char* raw_payload, char** response) {
+    if (!pf || !response) return -1;
     char Opt=pf->ResourceOption;
-    if(!response)return -1;
     *response=NULL;
+    const char* raw = (!raw_payload || !raw_payload[0]) ? "{}" : raw_payload;
     curl_write_t A={0};
-    curl_read_t B={0};
     curl_write_t* s=&A;
-    curl_read_t* ss=&B;
     CURL *curl = curl_easy_init();
     char* header_t=header_buffer;
     if(Opt==ClawDedicated)
@@ -64,24 +64,31 @@ int claw_util_Httppost(claw_profile* pf, char* *response) {
         MUTEX_LOCK(ClawMutex3);
     }
     if (!curl) goto fail;
-    if(Opt==ClawDedicated && (!s||!ss||!header_t)){curl_easy_cleanup(curl);goto fail;}
+    if(Opt==ClawDedicated && !header_t){curl_easy_cleanup(curl);goto fail;}
     const ClawProvider* provider = claw_provider_get((unsigned char)pf->llm.Provider);
     if (!provider || !provider->chat_url) { curl_easy_cleanup(curl); goto fail; }
-    ss->pf=pf;
-    Claw_Utils_JsonBuilder_GetSize(ss);
-    
+    if (stream_payload) {
+        stream_payload->pf=pf;
+        Claw_Utils_JsonBuilder_GetSize(stream_payload);
+    }
+
     snprintf(header_t, 1024, "Authorization: Bearer %s",pf->llm.api ? pf->llm.api : "None");
     struct curl_slist* headers= curl_slist_append(NULL,header_t);
     headers = curl_slist_append(headers, "Content-Type: application/json");
     headers = curl_slist_append(headers, "Expect:");
     if (!headers) { curl_easy_cleanup(curl); goto fail; }
-    
+
     curl_easy_setopt(curl, CURLOPT_URL, provider->chat_url);
     curl_easy_setopt(curl, CURLOPT_POST, 1L);
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE,(curl_off_t)ss->total);
-    curl_easy_setopt(curl, CURLOPT_READFUNCTION, curl_read);
-    curl_easy_setopt(curl, CURLOPT_READDATA, ss);
+    if (stream_payload) {
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE,(curl_off_t)stream_payload->total);
+        curl_easy_setopt(curl, CURLOPT_READFUNCTION, curl_read);
+        curl_easy_setopt(curl, CURLOPT_READDATA, stream_payload);
+    } else {
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE,(curl_off_t)strlen(raw));
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, raw);
+    }
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, s);
 
@@ -201,41 +208,36 @@ static esp_http_client_handle_t esp_http_new_client(const char* url,
     return esp_http_client_init(&cfg);
 }
 
-//JsonBuilder stream data to tx buffer
-static int esp_http_send_body(esp_http_client_handle_t client, claw_profile* pf,char* chunk,unsigned int cksz) {
-    #ifndef CLAW_UTIL_ON_STACK
-    Claw_JsonBuilder_t* jb=CLAW_CALLOC(1,sizeof(Claw_JsonBuilder_t));
-    #else
-    Claw_JsonBuilder_t A = {0};
-    Claw_JsonBuilder_t* jb=&A;
-    #endif
-    if(!jb)return 0;
-    jb->pf = pf;
-    Claw_Utils_JsonBuilder_GetSize(jb);
+//JsonBuilder stream data to tx buffer (stream_payload already sized by GetSize)
+static int esp_http_send_body(esp_http_client_handle_t client, Claw_JsonBuilder_t* jb,
+                              char* chunk, unsigned int cksz) {
+    if (!jb || !chunk) return -1;
+    if (esp_http_client_open(client, (int)jb->total) != ESP_OK) return -1;
 
-    if (esp_http_client_open(client, (int)jb->total) != ESP_OK) goto fail;
-
-    // char *chunk=pf->ResourceOption==ClawDedicated?calloc(1,CLAW_HTTP_POST_BUFFER):esp_http_buffer;
     while (jb->sent < jb->total) {
         unsigned int n = Claw_Util_JsonBuilder_Build(chunk, cksz, jb);
         if (n == 0) break;
         unsigned int off = 0;
         while (off < n) {
             int w = esp_http_client_write(client, chunk + off, (int)(n - off));
-            if (w <= 0) goto fail;
+            if (w <= 0) return -1;
             off += (unsigned int)w;
         }
         jb->sent += n;
     }
-    #ifndef CLAW_UTIL_ON_STACK
-    CLAW_FREE(jb);
-    #endif
     return 0;
-    fail:
-    #ifndef CLAW_UTIL_ON_STACK
-    CLAW_FREE(jb);
-    #endif
-    return -1;
+}
+
+//Send a fixed raw body from memory
+static int esp_http_send_fixed(esp_http_client_handle_t client, const char* buf, size_t len) {
+    if (esp_http_client_open(client, (int)len) != ESP_OK) return -1;
+    size_t off = 0;
+    while (off < len) {
+        int w = esp_http_client_write(client, buf + off, (int)(len - off));
+        if (w <= 0) return -1;
+        off += (size_t)w;
+    }
+    return 0;
 }
 
 //rx buffer -> rbuf
@@ -246,14 +248,16 @@ static void esp_http_read_body(esp_http_client_handle_t client, esp_http_buf_t* 
     }
 }
 
-int claw_util_Httppost(claw_profile* pf, char** response) {
+int claw_util_Httppost(claw_profile* pf, Claw_JsonBuilder_t* stream_payload,
+                       const char* raw_payload, char** response) {
+    if (!pf || !response) return -1;
     char            Opt  = pf->ResourceOption;
     esp_http_buf_t A={0};
     esp_http_buf_t* s    = &A;
     char*           header_t = esp_http_header_buffer;
     int             code = -1;
     char*           chunk=esp_http_buffer;
-    if(!response)return -1;
+    const char*     raw = (!raw_payload || !raw_payload[0]) ? "{}" : raw_payload;
     *response=NULL;
     if (Opt == ClawDedicated) {
         header_t = CLAW_CALLOC(1, 1024);
@@ -262,6 +266,10 @@ int claw_util_Httppost(claw_profile* pf, char** response) {
     } else {
         if (!ClawMutex3) MUTEX_CREATE(ClawMutex3);
         MUTEX_LOCK(ClawMutex3);
+    }
+    if (stream_payload) {
+        stream_payload->pf = pf;
+        Claw_Utils_JsonBuilder_GetSize(stream_payload);
     }
 
     const ClawProvider* provider = claw_provider_get((unsigned char)pf->llm.Provider);
@@ -272,9 +280,11 @@ int claw_util_Httppost(claw_profile* pf, char** response) {
         esp_http_client_set_header(client, "Authorization", header_t);
         esp_http_client_set_header(client, "Content-Type", "application/json");
 
-        if (esp_http_send_body(client, pf,chunk,CLAW_HTTP_POST_BUFFER) == 0 &&
-            esp_http_client_fetch_headers(client) >= 0) {
-            esp_http_read_body(client, s,chunk,CLAW_HTTP_POST_BUFFER);
+        int sent = stream_payload
+            ? esp_http_send_body(client, stream_payload, chunk, CLAW_HTTP_POST_BUFFER)
+            : esp_http_send_fixed(client, raw, strlen(raw));
+        if (sent == 0 && esp_http_client_fetch_headers(client) >= 0) {
+            esp_http_read_body(client, s, chunk, CLAW_HTTP_POST_BUFFER);
             code = esp_http_client_get_status_code(client);
         }
         esp_http_client_cleanup(client);

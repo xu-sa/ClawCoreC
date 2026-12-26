@@ -109,7 +109,8 @@ static char Claw_UpdatePool_user(claw_profile* pf,claw_msg* msg,char** Raw){
     msg->type=claw_message_type_llm;
     char flag=0;
     char* ret_json=NULL;
-    int ret=claw_util_Httppost(pf,&ret_json);
+    Claw_JsonBuilder_t jb={0};
+    int ret=claw_util_Httppost(pf,&jb,NULL,&ret_json);
     if(ret!=200){
         msg->content="...";
         msg->llm.llm_toolcall=NULL;

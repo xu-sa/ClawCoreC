@@ -6,14 +6,6 @@ GeneralMutex ClawMutex4;//toolexecutor
 GeneralMutex ClawMutex5;//filesystem
 GeneralMutex ClawMutex6;//toolkit
 GeneralMutex ClawMutex7;//ccore
-/*
- * Provider table.  Keep the original three providers at indexes 0..2:
- * profile files persist the numeric index.
- *
- * Only OpenAI-compatible /chat/completions endpoints belong here.
- * Anthropic/Gemini native protocols need a request/response adapter and
- * are intentionally not listed.
- */
 const ClawProvider ClawLLMProviders[]={
     {
         "DeepSeek",
