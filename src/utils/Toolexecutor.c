@@ -9,6 +9,21 @@
 #define TOOLPARAMMAX   7
 static char ToolOutPut[TOOLOUTPUTSIZE]={0};
 extern GeneralMutex ClawMutex4;
+unsigned char claw_util_parseparam(void* r,claw_toolparameter* array,unsigned int Size){
+    unsigned char pnum=0;
+    cJSON* R=r;
+    if (r&&cJSON_IsObject(R)) {
+        cJSON* item = NULL;
+        cJSON_ArrayForEach(item, R) {
+            if (pnum >= Size) break;//ignore exceeded parameters
+            array[pnum].Name        = item->string;
+            if (cJSON_IsString(item))      array[pnum].valuestring = item->valuestring;
+            else if (cJSON_IsNumber(item)) array[pnum].valueint    = (int)item->valuedouble;
+            pnum++;
+        }
+    }
+    return pnum;
+}
 char claw_util_toolexecute(claw_profile* pf, claw_msg* msg){
     char Opt=pf->ResourceOption;
     if(Opt==ClawDedicated){
@@ -34,7 +49,7 @@ char claw_util_toolexecute(claw_profile* pf, claw_msg* msg){
         char* fail_res=NULL;
         char* jargs=NULL;
         const claw_tool* t = NULL;
-        unsigned int pnum = 0;
+        unsigned char pnum = 0;
         // params[] is reused across tool calls; clear stale pointers from the previous call
         memset(params, 0, sizeof(params));
         {//to extract t and jargs
@@ -47,33 +62,13 @@ char claw_util_toolexecute(claw_profile* pf, claw_msg* msg){
             if (!jargs_||!cJSON_IsString(jargs_)){fail_res="the argument is missing/cant be parsed";goto toolret;}
             if (!jname||!cJSON_IsString(jname)){fail_res="the name of the tool is missing/cant be parsed";goto toolret;}
             const char* name = jname->valuestring;
-            for (unsigned int ii = 0; ii < pf->ToolkitCount; ii++) {
-                claw_toolkit* tk=pf->toolkits[ii];
-                for(unsigned int i=0;i<tk->count;i++)
-                {
-                    const claw_tool* t_=tk->tools+i;
-                    if (strcmp(t_->name, name) == 0) {
-                        t = t_;
-                        break;
-                    }
-                }
-            }
+            t=claw_tool_find(pf,(char*)name);
             if (!t || !t->tool){fail_res="cant find a tool with name that matches";goto toolret;}
             jargs=jargs_->valuestring;
         }
         //to parse jargs to params for toolCall
         cJSON* jargsobj = cJSON_Parse(jargs ? jargs : "{}");
-        if (jargsobj&&cJSON_IsObject(jargsobj)) {
-            cJSON* item = NULL;
-            cJSON_ArrayForEach(item, jargsobj) {
-                if (pnum >= TOOLPARAMMAX) break;//ignore exceeded parameters
-                params[pnum].Name        = item->string;
-                if (cJSON_IsString(item))      params[pnum].valuestring = item->valuestring;
-                else if (cJSON_IsNumber(item)) params[pnum].valueint    = (int)item->valuedouble;
-                pnum++;
-            }
-        }
-        // ClawPrint("Executing Tool : %s\n",t->name);
+        pnum=claw_util_parseparam(jargsobj,params,TOOLPARAMMAX);
         //whether parsed Successfully or not, run the tool anyway, user should handle it
         if (msg->content){
             msg->content[0] = '\0';

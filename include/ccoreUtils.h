@@ -54,10 +54,10 @@ char claw_AddMsg(claw_profile* pf,claw_msg* msg);
 char claw_GetMsg(claw_profile* pf,unsigned int index,claw_msg* output);
 char* Claw_Command(claw_profile* pf, const char* input);
 char Claw_CleanUp(claw_profile* pf,char flag);
-// char claw_tool_iterator(claw_toolkit** Base,unsigned char Sz,unsigned char *AtToolkit,unsigned char *AtTool);
-claw_toolkit_iterator claw_toolkit_find(  claw_toolkit** Base,unsigned char Sz,char* name);
 
-char claw_tool_iterate(claw_toolkit** Base,unsigned char Sz,unsigned char *AtKit,unsigned char* AtTool);
+claw_tool* claw_tool_find(claw_profile* pf,char* name);
+claw_toolkit_iterator claw_toolkit_find(  claw_toolkit** Base,unsigned char Sz,char* name);
+char claw_tool_iterate(claw_toolkit** Base,unsigned char TkSz,unsigned char *AtKit,unsigned char* AtTool);
 
 #ifndef PLATFORM_MACRO
 #define PLATFORM_MACRO
@@ -271,6 +271,7 @@ CCORE_API char* claw_utf8_sanitize(char* s);
 CCORE_API unsigned int claw_utf8_valid_len(const char* s, unsigned int max_bytes);
 
 //Toolexecutor.c
+unsigned char claw_util_parseparam(void* r,claw_toolparameter* array,unsigned int Size);
 char claw_util_toolexecute(claw_profile* pf,   claw_msg* msg);
 //JsonBuilder.c
 typedef struct {

@@ -136,19 +136,16 @@ char claw_tool_iterate(claw_toolkit** Base,unsigned char Sz,unsigned char *AtKit
     return 0;
 }
 
-// char claw_tool_iterate(claw_toolkit** Base,unsigned char Sz,unsigned char *AtKit,unsigned char* AtTool){
-//     while (*AtKit<Sz)
-//     {
-//         if(
-//             !Base[*AtKit]||
-//             Base[*AtKit]->count-1==*AtTool
-//         ){
-//             *AtKit=*AtKit+1;
-//             *AtTool=0;
-//             continue;
-//         }
-//         *AtTool=*AtTool+1;
-//         break;
-//     }
-//     return *AtKit<Sz;
-// }
+claw_tool* claw_tool_find(claw_profile* pf,char* name){
+    claw_toolkit** base=pf->toolkits;
+    unsigned char AtKit=0;
+    unsigned char AtTool=0;
+    while (
+        *(base+AtKit)&&
+        strcmp(((*(base+AtKit))->tools+AtTool)->name,name)
+    )
+    {
+        if(!claw_tool_iterate(base,CLAW_MAX_PROFILE_TOOLKITS,&AtKit,&AtTool))return NULL;
+    }
+    return (claw_tool*)(*(base+AtKit))->tools+AtTool;
+}
